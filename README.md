@@ -34,9 +34,9 @@ dotnet test sharpRPA.sln
 
 The suite covers script execution, validation, command discovery, script
 serialization against the shipped sample scripts, the recording lifecycle
-(staging, commit, crash recovery), browser event payload parsing, recording to
-script generation and the derived target index, and drives the real MCP server
-as a child process over JSON-RPC.
+(staging, commit, crash recovery), browser event payload parsing, recording
+normalization/privacy, recording to script generation and the derived target
+index, and drives the real MCP server as a child process over JSON-RPC.
 
 # Storage
 
@@ -56,7 +56,8 @@ Recording lifecycle: `record_start` opens a JSONL staging file under
 gzips the events into the `recording` row, refreshes the target index and only
 then deletes the staging file. On startup the server reconciles orphans:
 a staging file with no row is imported as `incomplete`, a row with a leftover
-file just drops the file.
+file just drops the file. Actions marked `sensitive` are stripped at the staging
+boundary, so passwords never reach the staging file or SQLite.
 
 The target index (`file`, `url`, `window`, `ui_element`) is read-only derived
 data - never a source of truth - so it can be rebuilt at any time with
@@ -98,6 +99,7 @@ Tools:
 | Artifacts | `list_artifacts`, `get_artifact` |
 | Recording | `record_start`, `record_event`, `record_stop`, `record_abort`, `list_recordings`, `get_recording`, `generate_script_from_recording` |
 | Targets | `find_targets`, `rebuild_target_index` |
+| Audit | `list_audit` |
 
 Environment variables:
 

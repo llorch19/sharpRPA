@@ -52,6 +52,16 @@ VALUES ($at, $client, $action, $target, $outcome, $detail);";
             }
         }
 
+        public int Count()
+        {
+            using (var connection = database.CreateConnection())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM audit;";
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+
         public List<AuditEntry> List(int limit = 100, int offset = 0)
         {
             var results = new List<AuditEntry>();

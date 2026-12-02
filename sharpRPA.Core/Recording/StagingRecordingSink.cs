@@ -67,18 +67,21 @@ namespace sharpRPA.Core.Recording
                 return;
             }
 
+            // strip sensitive values before anything reaches the staging file or database
+            var safe = RecordingPrivacy.Sanitize(action);
+
             lock (sync)
             {
                 ThrowIfDisposed();
-                writer.WriteLine(JsonSerializer.Serialize(action, SerializerOptions));
+                writer.WriteLine(JsonSerializer.Serialize(safe, SerializerOptions));
                 ActionCount++;
 
                 if (!FirstTimestamp.HasValue)
                 {
-                    FirstTimestamp = action.Timestamp;
+                    FirstTimestamp = safe.Timestamp;
                 }
 
-                LastTimestamp = action.Timestamp;
+                LastTimestamp = safe.Timestamp;
             }
         }
 

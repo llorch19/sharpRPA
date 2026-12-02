@@ -196,7 +196,7 @@ MCP 是优先级最高的改造。官方 C# SDK `ModelContextProtocol` 当前为
 - 将 Windows 专属命令注册到平台后端。
 - 提供 `CommandCatalog` 和 JSON Schema。
 
-已实现工具（24 个，与 `sharpRPA.Mcp` 代码一致）：
+已实现工具（25 个，与 `sharpRPA.Mcp` 代码一致）：
 
 ```text
 # 脚本
@@ -236,9 +236,10 @@ generate_script_from_recording
 # 目标索引
 find_targets
 rebuild_target_index
-```
 
-计划中的工具：`list_audit`。
+# 审计
+list_audit
+```
 
 Agent 工作流：
 
@@ -265,8 +266,10 @@ Agent 工作流：
 - 定位器优先级：`data-testid` → `id` → `name` → `a[href]` → CSS 路径；密码框只标记 `sensitive`，值不发送。
 - 导航由 `FrameNavigated` 捕获，记录为 `navigate`。
 - `RecordingScriptBuilder` 把录制事件映射到现有 `SeleniumBrowser*` 命令：`navigate`→导航，`click`→Invoke Click，`type`→Set Text；不支持的动作进入 `warnings`/`skippedActions`。
+- `RecordedActionNormalizer` 在映射前合并同一输入框的连续输入（默认 1.5s 窗口）、折叠重复导航、可选去重连续点击；`generate_script_from_recording` 返回 `originalEventCount`/`normalizedEventCount`/`mergedInputEvents` 等统计。
+- `RecordingPrivacy` 在 `StagingRecordingSink` 落盘前统一脱敏：`sensitive=true` 的动作清空 `Value` 并移除 value/text/input 等元数据，敏感值不进入暂存文件或数据库。
 - `generate_script_from_recording` 返回可校验的 XML，`saveAs` 时原子写入脚本目录；默认不包含浏览器关闭命令。
-- 尚未做：输入去抖合并、`getByRole`/`getByLabel` 文本定位、Playwright tracing 关联、Windows 桌面录制。
+- 尚未做：`getByRole`/`getByLabel` 文本定位、Playwright tracing 关联、Windows 桌面录制。
 
 ### Windows 桌面
 

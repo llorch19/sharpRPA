@@ -120,6 +120,7 @@ namespace sharpRPA.Tests
                     "get_run_status",
                     "get_script",
                     "list_artifacts",
+                    "list_audit",
                     "list_commands",
                     "list_recordings",
                     "list_runs",
@@ -288,6 +289,20 @@ namespace sharpRPA.Tests
             var invalid = await CallAsync("update_script", new { path = "agent-created.xml", xml = "<not-a-script/>" });
             AssertIsError(invalid);
             Assert.Equal("PARSE_FAILED", Envelope(invalid).GetProperty("error").GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task ListAudit_RecordsStateChangingCalls()
+        {
+            await CallAsync("create_script", new { name = "audited-script" });
+
+            var response = await CallAsync("list_audit", new { limit = 50 });
+            var entries = Envelope(response).GetProperty("data").EnumerateArray().ToList();
+
+            Assert.Contains(entries, entry =>
+                entry.GetProperty("action").GetString() == "create_script"
+                && entry.GetProperty("target").GetString() == "audited-script"
+                && entry.GetProperty("outcome").GetString() == "ok");
         }
 
         [Fact]

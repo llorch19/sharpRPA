@@ -273,6 +273,17 @@ namespace sharpRPA.Mcp
                         Description = "Return the status of a background job started by a tool such as rebuild_index.",
                         ReadOnly = true,
                         Idempotent = true
+                    }),
+
+                // ---------------------------------------------------------------- audit
+                McpServerTool.Create(
+                    (int limit = Cursor.DefaultLimit, string cursor = null) => ListAudit(security, limit, cursor),
+                    new McpServerToolCreateOptions
+                    {
+                        Name = "list_audit",
+                        Description = "List the append-only audit trail of state changing tool calls (newest first), including client, action, target and outcome. Paginated with limit/cursor.",
+                        ReadOnly = true,
+                        Idempotent = true
                     })
             }.Select(inner => (McpServerTool)new GuardedMcpServerTool(inner)).ToArray();
         }
@@ -1004,6 +1015,30 @@ namespace sharpRPA.Mcp
             return ToolResult.Ok(items, page);
         }
 
+        private static object ListAudit(ToolHost security, int limit, string cursor)
+        {
+            int offset;
+            int size;
+            object failure;
+            if (!Cursor.TryStartPage(cursor, limit, out offset, out size, out failure))
+            {
+                return failure;
+            }
+
+            if (security.Audit == null)
+            {
+                return ToolResult.Fail(
+                    ErrorCodes.Internal,
+                    "The audit trail is not available.",
+                    "Start the server with an audit store to inspect state changing tool calls.");
+            }
+
+            var items = security.Audit.List(size, offset);
+            var page = Cursor.Page(security.Audit.Count(), offset, size, items.Count);
+
+            return ToolResult.Ok(items, page);
+        }
+
         private static object GetRecording(RecordingService recordings, string recordingId, bool includeEvents)
         {
             if (string.IsNullOrWhiteSpace(recordingId))
@@ -1068,6 +1103,10 @@ namespace sharpRPA.Mcp
                     {
                         recordingId,
                         commandCount = built.CommandCount,
+                        originalEventCount = built.OriginalEventCount,
+                        normalizedEventCount = built.NormalizedEventCount,
+                        mergedInputEvents = built.MergedInputEvents,
+                        droppedDuplicateNavigations = built.DroppedDuplicateNavigations,
                         warnings = built.Warnings,
                         skippedActions = built.SkippedActions,
                         scriptPath = path,
@@ -1087,6 +1126,10 @@ namespace sharpRPA.Mcp
                 recordingId,
                 status = detail.Status,
                 commandCount = built.CommandCount,
+                originalEventCount = built.OriginalEventCount,
+                normalizedEventCount = built.NormalizedEventCount,
+                mergedInputEvents = built.MergedInputEvents,
+                droppedDuplicateNavigations = built.DroppedDuplicateNavigations,
                 warnings = built.Warnings,
                 skippedActions = built.SkippedActions,
                 valid = validation.IsValid,

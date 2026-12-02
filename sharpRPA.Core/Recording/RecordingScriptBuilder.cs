@@ -17,12 +17,22 @@ namespace sharpRPA.Core.Recording
 
         /// <summary>Emit a "Close Browser" command after the last browser action.</summary>
         public bool IncludeBrowserClose { get; set; }
+
+        /// <summary>Merge noisy input events and duplicate navigations before mapping.</summary>
+        public bool NormalizeEvents { get; set; } = true;
+
+        public RecordedActionNormalizationOptions Normalization { get; set; } = new RecordedActionNormalizationOptions();
     }
 
     public sealed class RecordingScriptBuildResult
     {
         public string Xml { get; set; }
         public int CommandCount { get; set; }
+        public int OriginalEventCount { get; set; }
+        public int NormalizedEventCount { get; set; }
+        public int MergedInputEvents { get; set; }
+        public int DroppedDuplicateNavigations { get; set; }
+        public int DroppedDuplicateClicks { get; set; }
         public List<string> Warnings { get; set; } = new List<string>();
         public List<string> SkippedActions { get; set; } = new List<string>();
     }
@@ -52,7 +62,20 @@ namespace sharpRPA.Core.Recording
             var result = new RecordingScriptBuildResult();
             var commands = new List<ScriptCommand>();
 
-            foreach (var action in recordedActions ?? new List<RecordedAction>())
+            var actions = recordedActions;
+            if (options.NormalizeEvents)
+            {
+                var normalized = new RecordedActionNormalizer().Normalize(recordedActions, options.Normalization);
+
+                result.OriginalEventCount = normalized.OriginalCount;
+                result.NormalizedEventCount = normalized.ActionCount;
+                result.MergedInputEvents = normalized.MergedInputEvents;
+                result.DroppedDuplicateNavigations = normalized.DroppedDuplicateNavigations;
+                result.DroppedDuplicateClicks = normalized.DroppedDuplicateClicks;
+                actions = normalized.Actions;
+            }
+
+            foreach (var action in actions ?? new List<RecordedAction>())
             {
                 if (action == null)
                 {
@@ -286,11 +309,7 @@ namespace sharpRPA.Core.Recording
 
         private static bool IsSensitive(RecordedAction action)
         {
-            var value = Metadata(action, "sensitive");
-            bool parsed;
-            return !string.IsNullOrWhiteSpace(value)
-                && bool.TryParse(value, out parsed)
-                && parsed;
+            return RecordingPrivacy.IsSensitive(action);
         }
 
         private static string Metadata(RecordedAction action, string key)

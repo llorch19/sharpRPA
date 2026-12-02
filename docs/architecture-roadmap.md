@@ -15,7 +15,7 @@
 | 目标索引 | ✅ 完成 | `target_index` 由脚本与录制派生，`find_targets` / `rebuild_target_index`，只读可重建 |
 | P1 持久与策略 | ✅ 完成 | `run`/`run_log` 落库 + `list_runs`；`sharprpa.policy.json`（默认锁脚本目录、命令黑名单、运行超时）+ `audit` 表；resources/prompts；`rebuild_target_index` 异步化 + `get_job`（工具数 21 → 23） |
 | Phase 2 事件采集 | ⬜ 未开始 | 浏览器 Playwright 注入录制、Windows UIA/钩子录制（存储与生命周期已就绪） |
-| Phase 3 Avalonia | ⬜ 未开始 | 视产品需要 |
+| Phase 3 Avalonia | 🟡 原型 MVP | `spikes/sharpRPA.Avalonia`：跨平台脚本列表/变量/命令、校验、运行日志、取消、命令目录；`--smoke` 自检 14 项 |
 
 ## 1. 结论
 
@@ -170,6 +170,18 @@ public interface IScriptExecutionContext
 | 命令编辑器和动态表单 | 2～3 周 |
 | 平台能力适配和回归测试 | 2～4 周 |
 | 总计（UI 对等） | 约 2～3 个月 |
+
+### MVP 原型（已落地）
+
+`spikes/sharpRPA.Avalonia` 是一个 `net10.0`、只引用 `sharpRPA.Core` 的跨平台桌面原型，已接入解决方案：
+
+- 选择/浏览脚本目录，列出脚本、变量与扁平化命令树。
+- 校验脚本并展示错误与警告。
+- 通过 `ScriptRunManager` 运行脚本，实时轮询日志、显示状态/行号/耗时，并可取消。
+- 命令目录页按分组浏览 `CommandCatalog`，展示命令描述与参数元数据。
+- `--smoke` 自检不依赖网络、浏览器或 Windows 命令，覆盖 14 项检查（目录、校验、命令、变量、运行、实时日志、取消、命令目录），跨平台可稳定通过。
+
+MVP 明确不做：脚本编辑/保存、动态命令表单、录制面板、Windows 专属命令集成。这些属于后续迭代。
 
 ## 5. MCP 集成
 
@@ -328,7 +340,7 @@ CREATE TABLE target_index (
 | Phase 1 | stdio MCP Server、脚本运行/校验/日志工具 | 1～2 周 | ✅ | opencode 可用 MCP |
 | Phase 1.5 | 录制暂存 → SQLite、目标索引、MCP 录制/检索工具 | 1～2 天 | ✅ | 可查询的录制档案与 `find_targets` |
 | Phase 2 | 浏览器 + Windows 桌面事件采集，录制生成 XML 并回放 | 3～6 周 | ⬜ | 录制生成脚本并回放 |
-| Phase 3 | Avalonia UI 重写 | 2～3 个月 | ⬜ | 新桌面客户端 |
+| Phase 3 | Avalonia UI 重写 | 2～3 个月 | 🟡 | 新桌面客户端（MVP 原型已可运行） |
 | Phase 4 | 跨平台自动化后端 | 3～6 个月 | ⬜ | macOS/Linux 能力 |
 
 推荐顺序：

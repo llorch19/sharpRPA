@@ -112,6 +112,7 @@ namespace sharpRPA.Tests
                     "create_script",
                     "describe_command",
                     "find_targets",
+                    "generate_script_from_recording",
                     "get_artifact",
                     "get_job",
                     "get_recording",
@@ -444,6 +445,54 @@ namespace sharpRPA.Tests
             var unknownJob = await CallAsync("get_job", new { jobId = "nope" });
             AssertIsError(unknownJob);
             Assert.Equal("NOT_FOUND", Envelope(unknownJob).GetProperty("error").GetProperty("code").GetString());
+        }
+
+        [Fact]
+        public async Task GenerateScriptFromRecording_BuildsAndSavesBrowserScript()
+        {
+            var started = await CallAsync("record_start", new { source = "browser", title = "checkout" });
+            var recordingId = Data(started).GetProperty("id").GetString();
+
+            await CallAsync("record_event", new { recordingId, actionType = "navigate", target = "https://example.com/checkout" });
+            await CallAsync("record_event", new
+            {
+                recordingId,
+                actionType = "click",
+                target = "//button[@id='save']",
+                metadata = new Dictionary<string, string>
+                {
+                    ["selector"] = "//button[@id='save']",
+                    ["selectorKind"] = "xpath"
+                }
+            });
+            await CallAsync("record_event", new
+            {
+                recordingId,
+                actionType = "type",
+                target = "#email",
+                value = "a@b.com",
+                metadata = new Dictionary<string, string>
+                {
+                    ["selector"] = "#email",
+                    ["selectorKind"] = "id"
+                }
+            });
+            await CallAsync("record_stop", new { recordingId });
+
+            var generated = await CallAsync("generate_script_from_recording", new { recordingId });
+            var generatedData = Data(generated);
+            Assert.Equal(4, generatedData.GetProperty("commandCount").GetInt32());
+            Assert.True(generatedData.GetProperty("valid").GetBoolean(), ResultText(generated));
+            Assert.Contains("SeleniumBrowserCreateCommand", generatedData.GetProperty("xml").GetString());
+
+            var saved = await CallAsync("generate_script_from_recording", new { recordingId, saveAs = "generated-checkout" });
+            Assert.True(Data(saved).GetProperty("created").GetBoolean(), ResultText(saved));
+
+            var listed = await CallAsync("list_scripts", new { });
+            Assert.Contains("generated-checkout.xml", ResultText(listed));
+
+            var validation = await CallAsync("validate_script", new { path = "generated-checkout.xml" });
+            Assert.True(Data(validation).GetProperty("isValid").GetBoolean(), ResultText(validation));
         }
 
         private async Task<JsonElement> WaitForJob(string jobId)

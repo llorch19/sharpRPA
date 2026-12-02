@@ -232,6 +232,17 @@ namespace sharpRPA.Mcp
                         Idempotent = true
                     }),
 
+                McpServerTool.Create(
+                    (string recordingId, string instanceName = null, string saveAs = null) =>
+                        Audited(security, "generate_script_from_recording", recordingId, () => GenerateScriptFromRecording(recordings, scripts, recordingId, instanceName, saveAs)),
+                    new McpServerToolCreateOptions
+                    {
+                        Name = "generate_script_from_recording",
+                        Description = "Convert a committed recording into script XML (navigate/click/type become browser commands). Unsupported actions are reported as warnings. Pass saveAs to also create the script file; omit it to only inspect the XML.",
+                        ReadOnly = false,
+                        Destructive = true
+                    }),
+
                 // ---------------------------------------------------------------- targets
                 McpServerTool.Create(
                     (string query, string kind = null, int limit = Cursor.DefaultLimit, string cursor = null) =>
@@ -1007,6 +1018,82 @@ namespace sharpRPA.Mcp
             }
 
             return ToolResult.Ok(detail);
+        }
+
+        private static object GenerateScriptFromRecording(
+            RecordingService recordings,
+            ScriptCatalog scripts,
+            string recordingId,
+            string instanceName,
+            string saveAs)
+        {
+            if (string.IsNullOrWhiteSpace(recordingId))
+            {
+                return ToolResult.Fail(ErrorCodes.InvalidArgument, "recordingId is required.", "Use list_recordings to see available recordings.");
+            }
+
+            var detail = recordings.Get(recordingId, true);
+            if (detail == null)
+            {
+                return ToolResult.Fail(ErrorCodes.NotFound, "Unknown recording id: '" + recordingId + "'.", "Use list_recordings to see available recordings.");
+            }
+
+            var built = new RecordingScriptBuilder().Build(detail, new RecordingScriptOptions
+            {
+                InstanceName = instanceName
+            });
+
+            var validation = scripts.ValidateXml(built.Xml);
+
+            if (!string.IsNullOrWhiteSpace(saveAs))
+            {
+                var nameError = ValidateScriptName(saveAs);
+                if (nameError != null)
+                {
+                    return nameError;
+                }
+
+                if (!validation.IsValid)
+                {
+                    return ToolResult.Fail(
+                        ErrorCodes.ParseFailed,
+                        "Generated script XML was rejected: " + string.Join("; ", validation.Errors),
+                        "Call generate_script_from_recording without saveAs first and inspect the XML/warnings.");
+                }
+
+                try
+                {
+                    var path = scripts.CreateScript(saveAs, built.Xml);
+                    return ToolResult.Ok(new
+                    {
+                        recordingId,
+                        commandCount = built.CommandCount,
+                        warnings = built.Warnings,
+                        skippedActions = built.SkippedActions,
+                        scriptPath = path,
+                        created = true,
+                        validationWarnings = validation.Warnings,
+                        xml = built.Xml
+                    });
+                }
+                catch (IOException)
+                {
+                    return ToolResult.Fail(ErrorCodes.AlreadyExists, "A script named '" + saveAs + "' already exists.", "Choose another name or use update_script.");
+                }
+            }
+
+            return ToolResult.Ok(new
+            {
+                recordingId,
+                status = detail.Status,
+                commandCount = built.CommandCount,
+                warnings = built.Warnings,
+                skippedActions = built.SkippedActions,
+                valid = validation.IsValid,
+                validationErrors = validation.Errors,
+                validationWarnings = validation.Warnings,
+                xml = built.Xml
+            });
         }
 
         // ------------------------------------------------------------- targets

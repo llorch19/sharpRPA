@@ -14,7 +14,7 @@
 | 录制存储 | ✅ 完成 | 暂存 JSONL → `record_stop` 时 gzip 入 SQLite；启动时孤儿文件回收（缺行导入为 `incomplete`，多余文件删除） |
 | 目标索引 | ✅ 完成 | `target_index` 由脚本与录制派生，`find_targets` / `rebuild_target_index`，只读可重建 |
 | P1 持久与策略 | ✅ 完成 | `run`/`run_log` 落库 + `list_runs`；`sharprpa.policy.json`（默认锁脚本目录、命令黑名单、运行超时）+ `audit` 表；resources/prompts；`rebuild_target_index` 异步化 + `get_job`（工具数 21 → 23） |
-| Phase 2 事件采集 | ⬜ 未开始 | 浏览器 Playwright 注入录制、Windows UIA/钩子录制（存储与生命周期已就绪） |
+| Phase 2 事件采集 | 🟡 进行中 | 浏览器注入录制（`BrowserEventRecorder`）+ 录制转脚本（`RecordingScriptBuilder` / `generate_script_from_recording`）已落地；Windows UIA/钩子录制待做 |
 | Phase 3 Avalonia | 🟡 原型 MVP | `spikes/sharpRPA.Avalonia`：跨平台脚本列表/变量/命令、校验、运行日志、取消、命令目录；`--smoke` 自检 14 项 |
 
 ## 1. 结论
@@ -196,7 +196,7 @@ MCP 是优先级最高的改造。官方 C# SDK `ModelContextProtocol` 当前为
 - 将 Windows 专属命令注册到平台后端。
 - 提供 `CommandCatalog` 和 JSON Schema。
 
-已实现工具（23 个，与 `sharpRPA.Mcp` 代码一致）：
+已实现工具（24 个，与 `sharpRPA.Mcp` 代码一致）：
 
 ```text
 # 脚本
@@ -231,13 +231,14 @@ record_stop
 record_abort
 list_recordings
 get_recording
+generate_script_from_recording
 
 # 目标索引
 find_targets
 rebuild_target_index
 ```
 
-计划中的工具：`generate_script_from_recording`、`list_audit`。
+计划中的工具：`list_audit`。
 
 Agent 工作流：
 
@@ -258,13 +259,14 @@ Agent 工作流：
 
 ## 6. 自动记录/回放
 
-### 浏览器
+### 浏览器（已落地）
 
-- 注入 JS 监听 `click`、`input`、`change`、导航事件。
-- 通过 `page.ExposeBinding` 回传事件。
-- 生成稳定定位器：`getByRole`、`getByLabel`、`data-testid`、文本、CSS/XPath 兜底。
-- Playwright tracing 用于诊断，不直接生成命令。
-- 回放映射到现有 `SeleniumBrowser*` 命令。
+- `BrowserEventRecorder.AttachAsync(page, sink)` 注入 JS 监听 `click`、`change`、导航事件；通过 `page.ExposeBinding` 回传（`__sharprpaRecord`）。
+- 定位器优先级：`data-testid` → `id` → `name` → `a[href]` → CSS 路径；密码框只标记 `sensitive`，值不发送。
+- 导航由 `FrameNavigated` 捕获，记录为 `navigate`。
+- `RecordingScriptBuilder` 把录制事件映射到现有 `SeleniumBrowser*` 命令：`navigate`→导航，`click`→Invoke Click，`type`→Set Text；不支持的动作进入 `warnings`/`skippedActions`。
+- `generate_script_from_recording` 返回可校验的 XML，`saveAs` 时原子写入脚本目录；默认不包含浏览器关闭命令。
+- 尚未做：输入去抖合并、`getByRole`/`getByLabel` 文本定位、Playwright tracing 关联、Windows 桌面录制。
 
 ### Windows 桌面
 
@@ -339,7 +341,7 @@ CREATE TABLE target_index (
 | Phase 0 | Core 解耦、ScriptRunner、ExecutionContext、CommandCatalog | 1～2 周 | ✅ | 无头运行库 |
 | Phase 1 | stdio MCP Server、脚本运行/校验/日志工具 | 1～2 周 | ✅ | opencode 可用 MCP |
 | Phase 1.5 | 录制暂存 → SQLite、目标索引、MCP 录制/检索工具 | 1～2 天 | ✅ | 可查询的录制档案与 `find_targets` |
-| Phase 2 | 浏览器 + Windows 桌面事件采集，录制生成 XML 并回放 | 3～6 周 | ⬜ | 录制生成脚本并回放 |
+| Phase 2 | 浏览器 + Windows 桌面事件采集，录制生成 XML 并回放 | 3～6 周 | 🟡 | 录制生成脚本并回放（浏览器侧已可生成并回放） |
 | Phase 3 | Avalonia UI 重写 | 2～3 个月 | 🟡 | 新桌面客户端（MVP 原型已可运行） |
 | Phase 4 | 跨平台自动化后端 | 3～6 个月 | ⬜ | macOS/Linux 能力 |
 

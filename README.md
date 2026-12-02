@@ -34,8 +34,9 @@ dotnet test sharpRPA.sln
 
 The suite covers script execution, validation, command discovery, script
 serialization against the shipped sample scripts, the recording lifecycle
-(staging, commit, crash recovery) and the derived target index, and drives the
-real MCP server as a child process over JSON-RPC.
+(staging, commit, crash recovery), browser event payload parsing, recording to
+script generation and the derived target index, and drives the real MCP server
+as a child process over JSON-RPC.
 
 # Storage
 
@@ -95,7 +96,7 @@ Tools:
 | Execution | `run_script`, `get_run_status`, `get_run_log`, `cancel_run`, `list_runs` |
 | Jobs | `get_job` (`rebuild_target_index` returns a jobId) |
 | Artifacts | `list_artifacts`, `get_artifact` |
-| Recording | `record_start`, `record_event`, `record_stop`, `record_abort`, `list_recordings`, `get_recording` |
+| Recording | `record_start`, `record_event`, `record_stop`, `record_abort`, `list_recordings`, `get_recording`, `generate_script_from_recording` |
 | Targets | `find_targets`, `rebuild_target_index` |
 
 Environment variables:
